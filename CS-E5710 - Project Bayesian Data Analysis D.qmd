@@ -1,0 +1,59 @@
+---
+title: "CS-E5710 - Project Bayesian Data Analysis D"
+subtitle: "Water Phosphorus measurement analysis"
+author:
+  - Klaus Rehnberg (100575859), 
+  - Karl Emil Lemström (1032475) and 
+  - Tomi Luomanpää (40844U)
+date: today
+
+format:
+  html:
+    toc: true
+    number-sections: true
+  pdf:
+    documentclass: article
+    titlepage: true
+    toc: false
+    number-sections: true
+
+editor: visual
+---
+
+\newpage
+
+# Introduction
+
+# Description of the data and the analysis problem
+
+## Subsection
+
+# Description of at least two models
+
+# Informative or weakly informative priors
+
+# Code
+
+# How the MCMC inference was run
+
+# Convergence diagnosis
+
+# Posterior predictive checks
+
+# Sensitivity analysis with respect to prior choices
+
+# Model comparison
+
+# Discussion
+
+# Conclusion
+
+# Self-reflection
+
+## Quarto
+
+Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
+
+```{r}
+usethis::use_git()
+```
