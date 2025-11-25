@@ -13,6 +13,8 @@ html: Used for faster rendering
 - While writing / debugging: render HTML → see it in the Viewer.
 - For final submission: render PDF → upload the generated .pdf.
 
+## Viewer
+
 For smooth viewing in RStudio:
 
 Ensure RStudio is set to use the Viewer for HTML
