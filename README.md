@@ -1,7 +1,9 @@
 # Project overview
 
 R Versio 2024.12.1+563 (2024.12.1+563)
+
 Document type: Quarto Document 
+
 Engine: knitr
 
 format: # uncomment html for pdf rendering
