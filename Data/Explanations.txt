@@ -1,0 +1,17 @@
+ss = Solid substances
+tp = total phosphorous
+tdp = total dissolved phosphorous
+temp = temperature
+toc = total organic compounds
+ph = pH
+turb = turbidity
+cond = conductivity
+runoff = runoff l/s (Should maybe be min-max normalized for each station before use?)
+depth = depth (cm) (should also maybe be min-max normalized)
+sal = ???salinity???
+fdomrfu = ???
+fdomqsu = ???
+doc = dissolved organic compounds
+
+
+
