@@ -34,6 +34,140 @@ editor: visual
 
 # Code
 
+```{r}
+  install.packages("dplyr")
+  library(dplyr)
+  if (!require(tidybayes)) {
+      install.packages("tidybayes")
+      library(tidybayes)
+  }
+  if (!require(brms)) {
+      install.packages("brms")
+      library(brms)
+  }
+  if(!require(ggplot2)) {
+    install.packages("ggplot2")
+    library(ggplot2)
+  }
+  if (!require(metadat)) {
+    install.packages("metadat")
+    library(metadat)
+  }
+  if(!require(cmdstanr)){
+      install.packages("cmdstanr", repos = c("https://mc-stan.org/r-packages/", getOption("repos")))
+      library(cmdstanr)
+  }
+  cmdstan_installed <- function(){
+    res <- try(out <- cmdstanr::cmdstan_path(), silent = TRUE)
+    !inherits(res, "try-error")
+  }
+  if(!cmdstan_installed()){
+      install_cmdstan()
+  }
+```
+
+```{r}
+data = read.csv("./Data/BDA_Project_cleaned_sensor.csv", sep = ";")
+data = data[1:22] #remove empty columns at the end of csv
+
+sample_data = read.csv("Data/BDA_Project_cleaned_sample.csv", sep = ";")
+sample_data = sample_data[1:22] #remove empty columns at the end of csv
+
+#Note. Might be worth removing entries where sensor turbidity = 0.0 (errorous measurements)
+
+layout(matrix(c(1,2,3,4), 1, 2, byrow = TRUE))
+
+plot(data$turb_sample, data$tp_sample) #Correlation between lab turbidity and lab TP
+plot(data$turb_sensor, data$tp_sample) #Correlation between sensor turbidity and lab TP
+
+outlier_filtered_data <- data[data$tp_sample < 750, ]
+
+
+
+#same plots as above with some outliers removed for clearer visualization
+plot(outlier_filtered_data$turb_sample, outlier_filtered_data$tp_sample)
+plot(outlier_filtered_data$turb_sensor, outlier_filtered_data$tp_sample)
+
+layout(matrix(c(1,2,3,4), 1, 2, byrow = TRUE))
+
+plot(data$cond_sample, data$tp_sample) #Correlation between lab conductivity and lab TP
+plot(data$cond_sensor, data$tp_sample) #Correlation between sensor conductivity and lab TP
+
+outlier_filtered_sample <- data[data$tp_sample < 600 & data$cond_sample > 0.0 & data$cond_sample < 0.1, ]
+outlier_filtered_sensor <- data[data$tp_sample < 600 & data$cond_sensor > 0.0 & data$cond_sensor < 0.1, ]
+
+#same plots as above with some outliers and 0 values (missing values) removed for clearer visualization
+plot(outlier_filtered_sample$cond_sample, outlier_filtered_sample$tp_sample)
+plot(outlier_filtered_sensor$cond_sensor, outlier_filtered_sensor$tp_sample)
+
+#Create new feature log_runoff_sensor
+#The logarithm of stationwise min-max scaled runoff
+
+min_max_vals = summarise(group_by(data, id), 
+                        min_val = min(runoff_sensor),
+                         max_val = max(runoff_sensor)
+                        )
+
+data = left_join(data, min_max_vals, by = "id")
+
+data$log_runoff_sensor <- log((data$runoff_sensor - data$min_val) / (data$max_val - data$min_val))
+
+data <- select(data, -min_val, -max_val)
+
+
+#plot correlation between log min-max normalized runoff and tp
+plot(data$log_runoff_sensor, data$tp_sample)
+
+#remove tp outliers and plot
+outlier_filtered_data <- data[data$tp_sample < 750,]
+plot(outlier_filtered_data$log_runoff_sensor, outlier_filtered_data$tp_sample)
+
+pool_turb_data <- data[c("tp_sample", "turb_sensor")]
+
+ggplot(pool_turb_data, aes(x = tp_sample)) +
+  geom_density(fill = "blue", alpha = 0.5)
+
+ggplot(pool_turb_data, aes(x = turb_sensor)) +
+  geom_density(fill = "blue", alpha = 0.5)
+```
+
+```{r}
+pool_turb_formula <- bf(
+  tp_sample ~ 1 + turb_sensor,
+  family = "gaussian",
+  center = FALSE
+)
+
+#priors based on the plots
+(pool_turb_priors <- c(
+  prior(
+    normal(0, 100),
+    class = "b",
+    coef = "Intercept"
+  ),
+  prior(
+    normal(2, 2),
+    class = "b",
+    coef = "turb_sensor"
+  ),
+  prior(
+    normal(0, 100),
+    class = "sigma"
+  )
+))
+
+pool_turb_fit <- brm(
+  formula = pool_turb_formula,
+  prior = pool_turb_priors,
+  data = pool_turb_data
+)
+
+summary(pool_turb_fit)
+
+ce <- conditional_effects(pool_turb_fit, effects = "turb_sensor")
+plot(ce, points = TRUE)
+```
+
 # How the MCMC inference was run
 
 # Convergence diagnosis
