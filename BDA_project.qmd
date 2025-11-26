@@ -32,6 +32,8 @@ editor: visual
 
 # Informative or weakly informative priors
 
+The prior used in this study is a wekaly informative prior. Weakly informative priors are used because of the lack of domain knowledge and since there is data to compensate for the less informative prior.
+
 # Code
 
 ```{r}
@@ -166,6 +168,73 @@ summary(pool_turb_fit)
 
 ce <- conditional_effects(pool_turb_fit, effects = "turb_sensor")
 plot(ce, points = TRUE)
+```
+
+```{r}
+hier_turb_data = data[c("id", "tp_sample", "turb_sensor")]
+hier_turb_data$id <- factor(hier_turb_data$id)
+
+hier_turb_formula <- bf(
+  tp_sample ~ 1 + turb_sensor + (1 + turb_sensor | id),
+  family = "gaussian",
+  center = FALSE
+)
+
+#priors for the hierarchical model
+(hier_turb_priors <- c(
+  prior(
+    normal(0, 100),
+    class = "b",
+    coef = "Intercept"
+  ),
+  prior(
+    normal(2, 2),
+    class = "b",
+    coef = "turb_sensor"
+  ),
+  prior(
+    normal(0, 100),
+    class = "sigma"
+  ),
+  prior(
+    normal(0,100),
+    class = "sd",
+    coef = "Intercept",
+    group = "id"
+  ),
+  prior(
+    normal(0,20),
+    class = "sd",
+    coef = "turb_sensor",
+    group = "id"
+  ),
+  prior(
+    lkj(2),
+    class="cor",
+    group="id"
+  )
+))
+
+hier_turb_fit <- brm(
+  formula = hier_turb_formula,
+  prior = hier_turb_priors,
+  data = hier_turb_data
+)
+
+summary(hier_turb_fit)
+
+ce <- conditional_effects(hier_turb_fit, effects = "turb_sensor")
+plot(ce, points = TRUE)
+
+
+```
+
+```{r}
+#plot the posterior distribution of the linear predictor term at the covariate’s mean values
+conditions <- make_conditions(hier_turb_data, "id", incl_vars = FALSE)
+me <- conditional_effects(hier_turb_fit, conditions = conditions, 
+                          re_formula = NULL)
+plot(me, ncol = 6, points = TRUE)
 ```
 
 # How the MCMC inference was run
