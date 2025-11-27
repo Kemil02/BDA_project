@@ -30,13 +30,19 @@ options(repos = c(CRAN = "https://cloud.r-project.org"))  # set CRAN mirror
 
 # Description of the data and the analysis problem
 
+The data used in this study consists of measurements from 6 different water quality measuring stations in Siuntio, which was kindly provided by the Finnish Environment Institute. The measuring stations measure different aspects of the local water, however, the amount of phosphorus in the water is not measured often in the measuring station, but is sampled monthly and analyzed in a lab.
+
+As per our knowledge this data set has not been used in any existing case study.
+
 ## Subsection
 
 # Description of at least two models
 
+In this study, the two models selected for comparison are the pooled linear model and the hierarchical linear model. The pooled linear model treats all measurements as interchangeable, and assumes that the measuring stations have very few differences. The hierarchical linear model is designed to allow for differences in model parameters between measuring stations, which should better reflect potential differences between measuring stations.
+
 # Informative or weakly informative priors
 
-The prior used in this study is a wekaly informative prior. Weakly informative priors are used because of the lack of domain knowledge and since there is data to compensate for the less informative prior.
+The prior used in this study is a weakly informative prior. Weakly informative priors are used because of the lack of domain knowledge and since there is data to compensate for the less informative prior.
 
 # Code
 
@@ -128,7 +134,7 @@ plot(data$log_runoff_sensor, data$tp_sample)
 outlier_filtered_data <- data[data$tp_sample < 750,]
 plot(outlier_filtered_data$log_runoff_sensor, outlier_filtered_data$tp_sample)
 
-pool_turb_data <- data[c("tp_sample", "turb_sensor")]
+pool_turb_data <- outlier_filtered_data[c("tp_sample", "turb_sensor")]
 
 ggplot(pool_turb_data, aes(x = tp_sample)) +
   geom_density(fill = "blue", alpha = 0.5)
@@ -173,9 +179,19 @@ summary(pool_turb_fit)
 ce <- conditional_effects(pool_turb_fit, effects = "turb_sensor")
 plot(ce, points = TRUE)
 ```
+```{r}
+pool_turb_fit <- add_criterion(
+  pool_turb_fit,
+  criterion = "loo"
+)
+
+loo(pool_turb_fit)
+
+pp_check(pool_turb_fit)
+```
 
 ```{r hierarchical_model}
-hier_turb_data = data[c("id", "tp_sample", "turb_sensor")]
+hier_turb_data = outlier_filtered_data[c("id", "tp_sample", "turb_sensor")]
 hier_turb_data$id <- factor(hier_turb_data$id)
 
 hier_turb_formula <- bf(
@@ -207,7 +223,7 @@ hier_turb_formula <- bf(
     group = "id"
   ),
   prior(
-    normal(0,20),
+    normal(2,2),
     class = "sd",
     coef = "turb_sensor",
     group = "id"
@@ -239,6 +255,25 @@ conditions <- make_conditions(hier_turb_data, "id", incl_vars = FALSE)
 me <- conditional_effects(hier_turb_fit, conditions = conditions, 
                           re_formula = NULL)
 plot(me, ncol = 6, points = TRUE)
+```
+
+```{r}
+hier_turb_fit <- add_criterion(
+  hier_turb_fit,
+  criterion = "loo"
+)
+
+loo(hier_turb_fit)
+
+pp_check(hier_turb_fit, type = "dens_overlay")
+pp_check(hier_turb_fit, type = "intervals_grouped", x = "turb_sensor", group = "id")
+```
+```{r}
+loo_compare(
+  loo(pool_turb_fit),
+  loo(hier_turb_fit)
+)
+
 ```
 
 # How the MCMC inference was run
