@@ -20,6 +20,10 @@ format: # uncomment html for pdf rendering
 editor: visual
 ---
 
+```{r CRAN_mirror, echo=FALSE}
+options(repos = c(CRAN = "https://cloud.r-project.org"))  # set CRAN mirror
+```
+
 \newpage
 
 # Introduction
@@ -36,7 +40,7 @@ The prior used in this study is a wekaly informative prior. Weakly informative p
 
 # Code
 
-```{r}
+```{r library_install, include=FALSE}
   install.packages("dplyr")
   library(dplyr)
   if (!require(tidybayes)) {
@@ -68,7 +72,7 @@ The prior used in this study is a wekaly informative prior. Weakly informative p
   }
 ```
 
-```{r}
+```{r correlation_plots}
 data = read.csv("./Data/BDA_Project_cleaned_sensor.csv", sep = ";")
 data = data[1:22] #remove empty columns at the end of csv
 
@@ -133,7 +137,7 @@ ggplot(pool_turb_data, aes(x = turb_sensor)) +
   geom_density(fill = "blue", alpha = 0.5)
 ```
 
-```{r}
+```{r model_fit}
 pool_turb_formula <- bf(
   tp_sample ~ 1 + turb_sensor,
   family = "gaussian",
@@ -170,7 +174,7 @@ ce <- conditional_effects(pool_turb_fit, effects = "turb_sensor")
 plot(ce, points = TRUE)
 ```
 
-```{r}
+```{r hierarchical_model}
 hier_turb_data = data[c("id", "tp_sample", "turb_sensor")]
 hier_turb_data$id <- factor(hier_turb_data$id)
 
@@ -229,7 +233,7 @@ plot(ce, points = TRUE)
 
 ```
 
-```{r}
+```{r posterior_plot}
 #plot the posterior distribution of the linear predictor term at the covariate’s mean values
 conditions <- make_conditions(hier_turb_data, "id", incl_vars = FALSE)
 me <- conditional_effects(hier_turb_fit, conditions = conditions, 
@@ -256,7 +260,3 @@ plot(me, ncol = 6, points = TRUE)
 ## Quarto
 
 Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
-
-```{r}
-R code
-```

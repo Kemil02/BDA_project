@@ -105,6 +105,19 @@ git commit -m "Message"
 git push
 ``` 
 
+## {r}
+
+#### Use 
+```
+{r CRAN_mirror, echo=FALSE}
+```
+to delete the code chunk from rendering.
+
+#### Use 
+```
+{r library_install, include=FALSE} 
+```
+to delete the chunk and the output.
 
 
 
