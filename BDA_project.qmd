@@ -34,6 +34,19 @@ The data used in this study consists of measurements from 6 different water qual
 
 As per our knowledge this specific data set has not been used in any existing case study.
 
+Key variables used in the modelling:
+
+-   $tp\_sample$: laboratory-measured total phosphorus concentration (response variable).
+-   $turb\_sample$: turbidity measured in the lab at sampling time.
+-   $turb\_sensor$: turbidity measured continuously by the sensor at the station.
+-   $cond\_sample$, $cond\_sensor$: laboratory and sensor conductivity.
+-   $runoff\_sensor$: sensor-based estimate of runoff.
+-   $id$: station identifier (6 stations initially, later 4 after filtering).
+
+The aim is to build a predictive model $$
+tp\_i \approx f(\text{turbidity, station } id),
+$$
+
 ## Subsection
 
 # Description of at least two models
@@ -78,7 +91,17 @@ The prior used in this study is a weakly informative prior. Weakly informative p
   }
 ```
 
-```{r correlation_plots}
+### **Correlation between turbidity and phosphorus**
+
+These plots informally inspect the linear association
+
+$tp_i\approx\alpha + \beta(turb_i) +\varepsilon_i$
+
+where $turb_i$ is either $turb_{sample}$ or $turb_{sensor}$, and $\varepsilon_i$ is a residual.
+
+The scatterplots are studied if a linear model is appropriate
+
+```{r correlation_plots_turbidity_phosphorus}
 data = read.csv("./Data/BDA_Project_cleaned_sensor.csv", sep = ";")
 data = data[1:22] #remove empty columns at the end of csv
 
@@ -87,20 +110,24 @@ sample_data = sample_data[1:22] #remove empty columns at the end of csv
 
 #Note. Might be worth removing entries where sensor turbidity = 0.0 (errorous measurements)
 
-layout(matrix(c(1,2,3,4), 1, 2, byrow = TRUE))
+layout(matrix(c(1,2), 1, 2, byrow = TRUE))
 
 plot(data$turb_sample, data$tp_sample) #Correlation between lab turbidity and lab TP
 plot(data$turb_sensor, data$tp_sample) #Correlation between sensor turbidity and lab TP
 
 outlier_filtered_data <- data[data$tp_sample < 750, ]
 
-
-
 #same plots as above with some outliers removed for clearer visualization
 plot(outlier_filtered_data$turb_sample, outlier_filtered_data$tp_sample)
 plot(outlier_filtered_data$turb_sensor, outlier_filtered_data$tp_sample)
 
-layout(matrix(c(1,2,3,4), 1, 2, byrow = TRUE))
+
+
+```
+
+```{r correlation_plots_Conductivity_phosphorus**}
+
+layout(matrix(c(1,2), 1, 2, byrow = TRUE))
 
 plot(data$cond_sample, data$tp_sample) #Correlation between lab conductivity and lab TP
 plot(data$cond_sensor, data$tp_sample) #Correlation between sensor conductivity and lab TP
@@ -112,8 +139,25 @@ outlier_filtered_sensor <- data[data$tp_sample < 600 & data$cond_sensor > 0.0 & 
 plot(outlier_filtered_sample$cond_sample, outlier_filtered_sample$tp_sample)
 plot(outlier_filtered_sensor$cond_sensor, outlier_filtered_sensor$tp_sample)
 
+
+```
+
+## **Transformation equation**
+
+For station $j$ and observation $i$:
+
+$r_{ij}^{\mathrm{scaled}} = \frac{runoff_{ij} - \min_{k} runoff_{kj}}{\max_{k} runoff_{kj} - \min_{k} runoff_{kj}}$
+
+and the transformed covariate is
+
+$x_{ij}^{\mathrm{runoff}} = \log\bigl( r_{ij}^{\mathrm{scaled}} \bigr)$
+
+```{r correlation_plots_log_runoff_sensor_logarithm_stationwise_min-max_runoff}
+
 #Create new feature log_runoff_sensor
 #The logarithm of stationwise min-max scaled runoff
+
+layout(matrix(c(1,2), 1, 2, byrow = TRUE))
 
 min_max_vals = summarise(group_by(data, id), 
                         min_val = min(runoff_sensor),
@@ -133,7 +177,9 @@ plot(data$log_runoff_sensor, data$tp_sample)
 #remove tp outliers and plot
 outlier_filtered_data <- data[data$tp_sample < 750,]
 plot(outlier_filtered_data$log_runoff_sensor, outlier_filtered_data$tp_sample)
+```
 
+```{r tp_sample_turb_sensor_marginal:density}
 pool_turb_data <- outlier_filtered_data[c("tp_sample", "turb_sensor")]
 
 ggplot(pool_turb_data, aes(x = tp_sample)) +
@@ -141,9 +187,36 @@ ggplot(pool_turb_data, aes(x = tp_sample)) +
 
 ggplot(pool_turb_data, aes(x = turb_sensor)) +
   geom_density(fill = "blue", alpha = 0.5)
+
+
+
 ```
 
-```{r model_fit}
+## **Model equations**
+
+For observation $i = 1,\dots,n$:
+
+-   **Likelihood**
+
+    $tp_i \mid \mu_i, \sigma, \nu \sim \text{Student-t}(\nu, \mu_i, \sigma)$
+
+    with linear predictor
+
+    $\mu_i = \alpha + \beta(turb_i)$
+
+    where $turb_i$ is $turb_{sensor}$ for observation $i$.
+
+-   **Priors**
+
+    $\alpha \sim \mathcal N(0, 100)$
+
+    $\beta \sim \mathcal N(2, 2)$
+
+    $\sigma \sim \mathcal N^+(0, 100)$
+
+    where $\mathcal N^+$ denotes a normal distribution truncated to positive values (as implemented by brms for $\sigma$). The Student-t degrees of freedom $\nu$ receive a default prior from brms (roughly favouring small $\nu$ and heavy tails).
+
+```{r Pooled_Student-t_linear_regression_model_fit}
 pool_turb_formula <- bf(
   tp_sample ~ 1 + turb_sensor,
   family = "gaussian",
@@ -246,9 +319,6 @@ summary(hier_turb_fit)
 
 ce <- conditional_effects(hier_turb_fit, effects = "turb_sensor")
 plot(ce, points = TRUE)
-
-
-
 ```
 
 ```{r posterior_plot}
@@ -398,7 +468,7 @@ plot(ce, points = TRUE)
 
 ```
 
-```{r posterior_plot}
+```{r posterior_plot_linear_predictor_term}
 #plot the posterior distribution of the linear predictor term at the covariate’s mean values
 conditions <- make_conditions(filtered_data_wo_uske, "id", incl_vars = FALSE)
 me <- conditional_effects(hier_turb_fit_wo, conditions = conditions, 
