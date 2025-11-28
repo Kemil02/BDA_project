@@ -30,15 +30,15 @@ options(repos = c(CRAN = "https://cloud.r-project.org"))  # set CRAN mirror
 
 # Description of the data and the analysis problem
 
-The data used in this study consists of measurements from 6 different water quality measuring stations in Siuntio, which was kindly provided by the Finnish Environment Institute. The measuring stations measure different aspects of the local water, however, the amount of phosphorus in the water is not measured often in the measuring station, but is sampled monthly and analyzed in a lab.
+The data used in this study consists of measurements from 6 different water quality measuring stations in southern Finland, which was kindly provided by the Finnish Environment Institute. The measuring stations measure different aspects of the local water, however, the amount of phosphorus in the water is not measured often in the measuring station, but is sampled monthly and analyzed in a lab.
 
-As per our knowledge this data set has not been used in any existing case study.
+As per our knowledge this specific data set has not been used in any existing case study.
 
 ## Subsection
 
 # Description of at least two models
 
-In this study, the two models selected for comparison are the pooled linear model and the hierarchical linear model. The pooled linear model treats all measurements as interchangeable, and assumes that the measuring stations have very few differences. The hierarchical linear model is designed to allow for differences in model parameters between measuring stations, which should better reflect potential differences between measuring stations.
+In this study, the two models selected for comparison are the pooled linear model and the hierarchical linear model. The pooled linear model treats all measurements as interchangeable, and assumes that the measuring stations have minimal differences. The hierarchical linear model is designed to allow for differences in model parameters between measuring stations, which should better reflect potential differences between measuring stations.
 
 # Informative or weakly informative priors
 
@@ -146,7 +146,7 @@ ggplot(pool_turb_data, aes(x = turb_sensor)) +
 ```{r model_fit}
 pool_turb_formula <- bf(
   tp_sample ~ 1 + turb_sensor,
-  family = "gaussian",
+  family = "student",
   center = FALSE
 )
 
@@ -179,6 +179,7 @@ summary(pool_turb_fit)
 ce <- conditional_effects(pool_turb_fit, effects = "turb_sensor")
 plot(ce, points = TRUE)
 ```
+
 ```{r}
 pool_turb_fit <- add_criterion(
   pool_turb_fit,
@@ -196,7 +197,7 @@ hier_turb_data$id <- factor(hier_turb_data$id)
 
 hier_turb_formula <- bf(
   tp_sample ~ 1 + turb_sensor + (1 + turb_sensor | id),
-  family = "gaussian",
+  family = "student",
   center = FALSE
 )
 
@@ -208,7 +209,7 @@ hier_turb_formula <- bf(
     coef = "Intercept"
   ),
   prior(
-    normal(2, 2),
+    normal(2, 10),
     class = "b",
     coef = "turb_sensor"
   ),
@@ -251,11 +252,14 @@ plot(ce, points = TRUE)
 
 ```{r posterior_plot}
 #plot the posterior distribution of the linear predictor term at the covariate’s mean values
+
 conditions <- make_conditions(hier_turb_data, "id", incl_vars = FALSE)
 me <- conditional_effects(hier_turb_fit, conditions = conditions, 
                           re_formula = NULL)
-plot(me, ncol = 6, points = TRUE)
+plot(me, ncol = 3)
 ```
+
+`{, points = TRUE)}`
 
 ```{r}
 hier_turb_fit <- add_criterion(
@@ -268,12 +272,115 @@ loo(hier_turb_fit)
 pp_check(hier_turb_fit, type = "dens_overlay")
 pp_check(hier_turb_fit, type = "intervals_grouped", x = "turb_sensor", group = "id")
 ```
+
 ```{r}
 loo_compare(
   loo(pool_turb_fit),
   loo(hier_turb_fit)
 )
 
+```
+
+The hierarchical model performs marginally better than the pooled model, however the PSIS-loo posterior predictive check still indicates that our model is not able to represent the data well. From looking at the conditional effects of the hierarchical model, we notice that the performance of the model is poor on station 82944 (Uskelanjoki viljavarasto) and 6169 (Uskelanjoki) these two stations use the same sensor data for turbidity even though they are located on different places. The plots indicate that we are dealing with some errors in matching the turbidity data measured by the sensors at the station and the laboratory samples. We investigate the situation further.
+
+```{r}
+uske_data = outlier_filtered_data[outlier_filtered_data$id == 6169,]
+plot(uske_data$turb_sample, uske_data$turb_sensor)
+uske_data = outlier_filtered_data[outlier_filtered_data$id == 82944,]
+plot(uske_data$turb_sample, uske_data$turb_sensor)
+```
+
+These plots confirm the suspicion, there seems to be no correlation between the sample turbidity and sensor turbidity indicating that there are some errors in the matching of sensor data with sample data. Lets rerun the models without the data from the two stations in Uskelanjoki.
+
+```{r}
+filtered_data_wo_uske = outlier_filtered_data[outlier_filtered_data$id != 6169 & outlier_filtered_data$id != 82944,]
+
+pool_turb_fit_wo <- brm(
+  formula = pool_turb_formula,
+  prior = pool_turb_priors,
+  data = filtered_data_wo_uske
+)
+
+summary(pool_turb_fit_wo)
+
+ce <- conditional_effects(pool_turb_fit_wo, effects = "turb_sensor")
+plot(ce, points = TRUE)
+```
+
+```{r}
+pool_turb_fit_wo <- add_criterion(
+  pool_turb_fit_wo,
+  criterion = "loo"
+)
+
+loo(pool_turb_fit_wo)
+
+pp_check(pool_turb_fit_wo)
+```
+
+```{r}
+hier_turb_formula <- bf(
+  tp_sample ~ 1 + turb_sensor + (1 + turb_sensor | id),
+  family = "student",
+  center = FALSE
+)
+
+#priors for the hierarchical model
+(hier_turb_priors <- c(
+  prior(
+    normal(0, 100),
+    class = "b",
+    coef = "Intercept"
+  ),
+  prior(
+    normal(2, 10),
+    class = "b",
+    coef = "turb_sensor"
+  ),
+  prior(
+    normal(0, 100),
+    class = "sigma"
+  ),
+  prior(
+    normal(0,100),
+    class = "sd",
+    coef = "Intercept",
+    group = "id"
+  ),
+  prior(
+    normal(2,2),
+    class = "sd",
+    coef = "turb_sensor",
+    group = "id"
+  ),
+  prior(
+    lkj(2),
+    class="cor",
+    group="id"
+  )
+))
+
+hier_turb_fit_wo <- brm(
+  formula = hier_turb_formula,
+  prior = hier_turb_priors,
+  data = filtered_data_wo_uske
+)
+
+summary(hier_turb_fit_wo)
+
+ce <- conditional_effects(hier_turb_fit_wo, effects = "turb_sensor")
+plot(ce, points = TRUE)
+
+
+```
+
+```{r posterior_plot}
+#plot the posterior distribution of the linear predictor term at the covariate’s mean values
+
+conditions <- make_conditions(filtered_data_wo_uske, "id", incl_vars = FALSE)
+me <- conditional_effects(hier_turb_fit_wo, conditions = conditions, 
+                          re_formula = NULL)
+plot(me, ncol = 4)
 ```
 
 # How the MCMC inference was run
