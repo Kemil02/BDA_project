@@ -28,6 +28,10 @@ options(repos = c(CRAN = "https://cloud.r-project.org"))  # set CRAN mirror
 
 # Introduction
 
+Around Finland there are water quality measuring stations that measure different aspects of the local water. The measuring stations measure aspects such as conductivity and turbidity. However, the amount of phosphorus is not measured automatically but is rather estimated in a lab. 
+
+In this study, the relationship between the features measured in the measuring stations and the amount of phosphorous are modeled with a bayesian model. Since distinct measuring stations are used for the same purpose, this study analyzes the differences between a linear pooled model and a linear hierarchical pooled model. This has the added benefit of indicating possible differences between measuring stations and whether they are similar enough to be modeled using a pooled model.
+
 # Description of the data and the analysis problem
 
 The data used in this study consists of measurements from 6 different water quality measuring stations in southern Finland, which was kindly provided by the Finnish Environment Institute. The measuring stations measure different aspects of the local water, however, the amount of phosphorus in the water is not measured often in the measuring station, but is sampled monthly and analyzed in a lab.
@@ -531,6 +535,8 @@ In total there are 4 distinct models computed in this study:
 3. Pooled model for data set of 4 measuring stations
 4. Hierarchical model for data set of 4 measuring stations
 
+In all models brms was used for MCMC inference.
+
 For the first two models, the gaussian family is used, while for the latter two, the Student-t distribution is the used model family.
 
 In all models centering for the population-level design matrix is disabled.
@@ -562,3 +568,5 @@ Based on the convergence diagnostic values, there is reason to believe that the 
 # Conclusion
 
 # Self-reflection
+
+The main learning point from this project was the importance of pruning and transforming data for the bayesian model. In this project a lot of the features needed to be pruned out and left out of the bayesian model, simply because they didn't add any value to the models. We also removed data from two measuring stations, since there was highly reduced correlation between the measurements at the measuring stations and the same measurements done in the lab.
