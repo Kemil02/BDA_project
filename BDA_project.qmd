@@ -150,7 +150,7 @@ $r_{ij}^{\mathrm{scaled}} = \frac{runoff_{ij} - \min_{k} runoff_{kj}}{\max_{k} r
 
 and the transformed covariate is
 
-$x_{ij}^{\mathrm{runoff}} = \log\bigl( r_{ij}^{\mathrm{scaled}} \bigr)$
+$x_{ij}^{\mathrm{runoff}} = \log\bigl(1 + r_{ij}^{\mathrm{scaled}} \bigr)$
 
 ```{r correlation_plots_log_runoff_sensor_logarithm_stationwise_min-max_runoff}
 
@@ -166,7 +166,8 @@ min_max_vals = summarise(group_by(data, id),
 
 data = left_join(data, min_max_vals, by = "id")
 
-data$log_runoff_sensor <- log((data$runoff_sensor - data$min_val) / (data$max_val - data$min_val))
+#Add 1 to avoid taking log of 0
+data$log_runoff_sensor <- log(1 + (data$runoff_sensor - data$min_val) / (data$max_val - data$min_val))
 
 data <- select(data, -min_val, -max_val)
 
@@ -357,13 +358,13 @@ uske_data = outlier_filtered_data[outlier_filtered_data$id == 6169,]
 plot(uske_data$turb_sample, uske_data$turb_sensor)
 uske_data = outlier_filtered_data[outlier_filtered_data$id == 82944,]
 plot(uske_data$turb_sample, uske_data$turb_sensor)
+
+filtered_data_wo_uske = outlier_filtered_data[outlier_filtered_data$id != 6169 & outlier_filtered_data$id != 82944,]
 ```
 
 These plots confirm the suspicion, there seems to be no correlation between the sample turbidity and sensor turbidity indicating that there are some errors in the matching of sensor data with sample data. Lets rerun the models without the data from the two stations in Uskelanjoki.
 
 ```{r}
-filtered_data_wo_uske = outlier_filtered_data[outlier_filtered_data$id != 6169 & outlier_filtered_data$id != 82944,]
-
 pool_turb_formula_wo <- bf(
   tp_sample ~ 1 + turb_sensor,
   family = "student",
@@ -489,7 +490,151 @@ pp_check(hier_turb_fit_wo, type = "dens_overlay") +
 pp_check(hier_turb_fit_wo, type = "intervals_grouped", x = "turb_sensor", group = "id")
 ```
 
-By removing the incorrect Uskelanjoki data, the model performances improved significantly (approx. elpd -4400 to -2800). Furthermore, by choosing the model family to be Student-t instead of Gaussian, we were able to improve the eldp to approx. -2600
+By removing the incorrect Uskelanjoki data, the model performances improved significantly (approx. elpd -4400 to -2800). Furthermore, by choosing the model family to be Student-t instead of Gaussian, we were able to improve the eldp to approx. -2600.
+
+All four stations also measure runoff or flow, i.e. the volume of water that flows through the station each second. This variable has been stationwise min-max normalized so that the normalized value is comparable between stations. Furthermore, the logarithm was taken on the variable producing a variable that seems to correlate linearily with the phosphorous content.
+
+```{r}
+
+pool_turb_runoff_formula_wo <- bf(
+  tp_sample ~ 1 + turb_sensor + log_runoff_sensor,
+  family = "student",
+  center = FALSE
+)
+
+#priors based on the plots
+(pool_turb_runoff_priors_wo <- c(
+  prior(
+    normal(0, 100),
+    class = "b",
+    coef = "Intercept"
+  ),
+  prior(
+    normal(2, 2),
+    class = "b",
+    coef = "turb_sensor"
+  ),
+  prior(
+    normal(100, 100),
+    class = "b",
+    coef = "log_runoff_sensor"
+  ),
+  prior(
+    normal(0, 100),
+    class = "sigma"
+  )
+))
+
+pool_turb_runoff_fit_wo <- brm(
+  formula = pool_turb_runoff_formula_wo,
+  prior = pool_turb_runoff_priors_wo,
+  data = filtered_data_wo_uske
+)
+
+summary(pool_turb_runoff_fit_wo)
+
+ce <- conditional_effects(pool_turb_runoff_fit_wo, effects = "turb_sensor")
+plot(ce, points = TRUE)
+```
+
+```{r}
+pool_turb_runoff_fit_wo <- add_criterion(
+  pool_turb_runoff_fit_wo,
+  criterion = "loo"
+)
+
+loo(pool_turb_runoff_fit_wo)
+
+pp_check(pool_turb_runoff_fit_wo)
+```
+
+```{r}
+filtered_data_wo_uske$id <- factor(filtered_data_wo_uske$id)
+
+hier_turb_runoff_formula_wo <- bf(
+  tp_sample ~ 1 + turb_sensor + log_runoff_sensor + (1 + turb_sensor + log_runoff_sensor | id),
+  family = "student",
+  center = FALSE
+)
+
+#priors for the hierarchical model
+(hier_turb_runoff_priors_wo <- c(
+  prior(
+    normal(0, 100),
+    class = "b",
+    coef = "Intercept"
+  ),
+  prior(
+    normal(2, 10),
+    class = "b",
+    coef = "turb_sensor"
+  ),
+  prior(
+    normal(100, 100),
+    class = "b",
+    coef = "log_runoff_sensor"
+  ),
+  prior(
+    normal(0, 100),
+    class = "sigma"
+  ),
+  prior(
+    normal(0,100),
+    class = "sd",
+    coef = "Intercept",
+    group = "id"
+  ),
+  prior(
+    normal(2,2),
+    class = "sd",
+    coef = "turb_sensor",
+    group = "id"
+  ),
+  prior(
+    normal(100,100),
+    class = "sd",
+    coef = "log_runoff_sensor",
+    group = "id"
+  ),
+  prior(
+    lkj(2),
+    class="cor",
+    group="id"
+  )
+))
+
+hier_turb_runoff_fit_wo <- brm(
+  formula = hier_turb_runoff_formula_wo,
+  prior = hier_turb_runoff_priors_wo,
+  data = filtered_data_wo_uske
+)
+
+summary(hier_turb_runoff_fit_wo)
+
+ce <- conditional_effects(hier_turb_runoff_fit_wo, effects = "turb_sensor")
+plot(ce, points = TRUE)
+```
+
+```{r posterior_plot_linear_predictor_term}
+#plot the posterior distribution of the linear predictor term at the covariate’s mean values
+conditions <- make_conditions(filtered_data_wo_uske, "id", incl_vars = FALSE)
+me <- conditional_effects(hier_turb_runoff_fit_wo, conditions = conditions, 
+                          re_formula = NULL)
+plot(me, ncol = 2, points=TRUE)
+```
+
+```{r}
+hier_turb_runoff_fit_wo <- add_criterion(
+  hier_turb_runoff_fit_wo,
+  criterion = "loo"
+)
+
+loo(hier_turb_runoff_fit_wo)
+
+pp_check(hier_turb_runoff_fit_wo, type = "dens_overlay") +
+  coord_cartesian(xlim = c(-100, 800))
+pp_check(hier_turb_runoff_fit_wo, type = "intervals_grouped", x = "turb_sensor", group = "id")
+```
 
 # How the MCMC inference was run
 
