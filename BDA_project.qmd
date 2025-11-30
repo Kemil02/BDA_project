@@ -28,21 +28,19 @@ options(repos = c(CRAN = "https://cloud.r-project.org"))  # set CRAN mirror
 
 # Introduction
 
-Around Finland there are water quality measuring stations that measure different aspects of the local water. The measuring stations measure aspects such as turbidity, conductivity, temperature and runoff. However, the amount of phosphorus is not measured automatically but rather by manually taking samples for lab analysis.
+Around Finland there are water quality measuring stations that measure different aspects of the local water in rivers and streams. The measuring stations measure aspects such as turbidity, conductivity, temperature and runoff and are relevant for example when studying the eutrophication of the Baltic sea (i.e. the runoff of nutients into the sea). However, due to technical challenges, the amount of phosphorus is not measured automatically by the continous sensors but rather by manually taking samples for lab analysis.
 
-<<<<<<< HEAD
-In this study, the relationship between the features measured in the measuring stations and the amount of phosphorous are modeled with Bayesian models. Since distinct measuring stations are used for the same purpose, this study analyzes the differences between a linear pooled model and a linear hierarchical pooled model. This has the added benefit of indicating possible differences between measuring stations and whether they are similar enough to be modeled using a pooled model.
-=======
-In this study, the relationship between the turbidity measured in tha stations and the amount of phosphorous measured in laboratories are modeled with a bayesian model. This study analyzes the differences between a linear pooled model and a linear hierarchical pooled model. This has the added benefit of indicating possible differences between measuring stations and whether they are similar enough to be modeled using a pooled model.
->>>>>>> b8a8cde6fb3f0972de6e2577860043c10417cd23
+In this study, the relationship between the features measured in the measuring stations and the phosphorous content of the water are modeled with Bayesian models. This study analyzes the differences between a linear pooled model and a linear hierarchical pooled model when estimating the total phosphorous content of the water based on the continously measured turbidity. This has the added benefit of indicating possible differences between measuring stations and whether they are similar enough to be modeled using a pooled model.
 
-# Description of the data and the analysis problem
+# Data and the analysis problem
 
-The data used in this study consists of measurements from 6 different water quality measuring stations in southern Finland, which was kindly provided by the Finnish Environment Institute (SYKE). The measuring stations measure different aspects of the local water, however, the amount of phosphorus in the water is not measured often in the measuring station, but is sampled monthly and analyzed in a lab. The format of the data required some preprocessing and combining of multiple files of data from the different stations to build a comprehensive datasets that could be used for our analysis.
+The data used in this study consists of measurements from 6 different water quality measuring stations in southwest Finland, which was kindly provided by the Finnish Environment Institute (SYKE). The measuring stations measure different aspects of the local water, however, the amount of phosphorus in the water is not measured by the continuous sensors in the measuring station, but is sampled approximately monthly and analyzed in a lab. The format of the data required some preprocessing and combining of multiple files of data from the different stations to build a comprehensive dataset that could be used for our analysis.
 
 As per our knowledge this specific data set has not been used in any existing case study, however parts of the data has likely been used in studies by the Environmental institute and other entities.
 
-Key variables used in the modelling:
+Our final dataset consisted of approximately 1100 observations from the 6 different stations including multiple variables. Some of the variables are only measured at one or few of the stations and some are not expected to be relevant. Thus, in this study, we only use a few of the varibles
+
+Key variables used in the study and modelling:
 
 -   $tp\_sample$: laboratory-measured total phosphorus concentration (response variable).
 -   $turb\_sample$: turbidity measured in the lab at sampling time.
@@ -55,11 +53,13 @@ The aim is to build a predictive model $$
 tp\_i \approx f(\text{turbidity, station } id),
 $$
 
+That is able to estimate the phosphorous content of the water without the need for manual sampling. This has previously been done, and proved to be relatively successful by SYKE using linear regression models with turbidity as the independent variable.
+
 ## Subsection
 
 # Description of at least two models
 
-In this study, the two models selected for comparison are the pooled linear model and the hierarchical linear model. The pooled linear model treats all measurements as interchangeable, and assumes that the measuring stations have minimal differences. The hierarchical linear model is designed to allow for differences in model parameters between measuring stations, which should better reflect potential differences between measuring stations.
+In this study, the two models selected for comparison are the pooled linear model and the hierarchical linear model. The pooled linear model treats all measurements as interchangeable, and makes the assumption that there are minimal differences between measuring stations. The hierarchical linear model is designed to allow for differences in model parameters between measuring stations, which should better reflect potential differences between measuring stations.
 
 # Informative or weakly informative priors
 
@@ -369,9 +369,6 @@ loo(hier_turb_fit)
 
 pp_check(hier_turb_fit, type = "dens_overlay")
 pp_check(hier_turb_fit, type = "intervals_grouped", x = "turb_sensor", group = "id")
-
-powerscale_plot_dens(hier_turb_fit)
-powerscale_sensitivity(hier_turb_fit)
 ```
 
 ```{r}
@@ -449,9 +446,6 @@ loo(pool_turb_fit_wo)
 
 pp_check(pool_turb_fit_wo, type = "dens_overlay") +
   coord_cartesian(xlim = c(-100, 800))
-
-powerscale_plot_dens(pool_turb_fit_wo)
-powerscale_sensitivity(pool_turb_fit_wo)
 ```
 
 Hierarchical model without the Uskelanjoki data
@@ -541,10 +535,8 @@ loo(hier_turb_fit_wo)
 pp_check(hier_turb_fit_wo, type = "dens_overlay") +
   coord_cartesian(xlim = c(-100, 800))
 pp_check(hier_turb_fit_wo, type = "intervals_grouped", x = "turb_sensor", group = "id")
-
-powerscale_plot_dens(hier_turb_fit_wo)
-powerscale_sensitivity(hier_turb_fit_wo)
 ```
+
 ```{r}
 # Model comparison (pruned stations)
 loo_compare(
@@ -609,9 +601,6 @@ pool_turb_runoff_fit_wo <- add_criterion(
 loo(pool_turb_runoff_fit_wo)
 
 pp_check(pool_turb_runoff_fit_wo)
-
-powerscale_plot_dens(pool_turb_runoff_fit_wo)
-powerscale_sensitivity(pool_turb_runoff_fit_wo)
 ```
 
 Hierarchical two parameter model without the Uskelanjoki data.
@@ -702,9 +691,6 @@ loo(hier_turb_runoff_fit_wo)
 pp_check(hier_turb_runoff_fit_wo, type = "dens_overlay") +
   coord_cartesian(xlim = c(-100, 800))
 pp_check(hier_turb_runoff_fit_wo, type = "intervals_grouped", x = "turb_sensor", group = "id")
-
-powerscale_plot_dens(pool_turb_runoff_fit_wo)
-powerscale_sensitivity(pool_turb_runoff_fit_wo)
 ```
 
 # How the MCMC inference was run
@@ -730,7 +716,7 @@ For the 4th model (Hierarchical model for data set of 4 measuring stations), 4 c
 
 For convergence diagnosis potential scale reduction factors, ESS mean, divergences and max treedepth reaches are used.
 
-There are no divergences or max treedepth reaches when running MCM inference in all models.
+There are no divergences or max treedepth reaches when running MCMC inference in all models.
 
 All pareto-k values for each model are below 1.01.
 
@@ -752,7 +738,7 @@ Sensitivity analysis was performed on all the models using the priorsense packag
 
 # Model comparison
 
-In the model comparison we use PSIS-LOO (Pareto-smoothed importance sampling) and elpd_loo (expected log predictive density estimated by LOO) to compare models. 
+In the model comparison we use PSIS-LOO (Pareto-smoothed importance sampling) and elpd_loo (expected log predictive density estimated by LOO) to compare models.
 
 In the models using all measuring stations, it can be seen that the hierarchical model is slightly better than the pooled model, with the the difference in elpd being around 14.5, where the hierarchical model has the higher value.
 
@@ -766,7 +752,7 @@ While the results show that models fit the observed data reasonably well and tha
 
 Prior predictive checks could be used to check whether the model captures the most important aspects of the data. This would help detect whether the prior used would be too strong or too weak in certain areas.
 
-The results of the study might change given more data or higher quality data. The data only contained measurements from six measuring stations, meaning that there is potential to have data from more measuring stations. 
+The results of the study might change given more data or higher quality data. The data only contained measurements from six measuring stations, meaning that there is potential to have data from more measuring stations.
 
 Some measuring stations also measured more data such as conductivity. However, as these properties were only measured in a part of the stations, this data was excluded from the analysis. Further analysis could be done for conductivity and other attributes, however, it would require more data.
 
