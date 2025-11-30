@@ -588,7 +588,17 @@ Based on both cases it can be argued that the hierarchical models are a better f
 
 # Discussion
 
+While the results show that models fit the observed data reasonably well and that hierarchical models generally fit the data better than pooled models, there are some potential improvements that could be made.
+
+Prior predictive checks could be used to check whether the model captures the most important aspects of the data. This would help detect whether the prior used would be too strong or too weak in certain areas.
+
+The results of the study might change given more data or higher quality data. The data only contained measurements from six measuring stations, meaning that there is potential to have data from more measuring stations. 
+
+Some measuring stations also measured more data such as conductivity. However, as these properties were only measured in a part of the stations, this data was excluded from the analysis. Further analysis could be done for conductivity and other attributes, however, it would require more data.
+
 # Conclusion
+
+In this study, the goal was to model the relationship between turbidity measured at water quality measuring stations and phosphorous amounts measured in laboratories. The results of the study indicate a linear relationship between turbidity and phosphorous amounts, with hierarchical models fitting the data better than pooled models. This study could be continued by modeling relationships between other properties of water such as conductivity, however, this would require more data about the measurements done at the stations.
 
 # Self-reflection
 
