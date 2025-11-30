@@ -30,7 +30,11 @@ options(repos = c(CRAN = "https://cloud.r-project.org"))  # set CRAN mirror
 
 Around Finland there are water quality measuring stations that measure different aspects of the local water. The measuring stations measure aspects such as turbidity, conductivity, temperature and runoff. However, the amount of phosphorus is not measured automatically but rather by manually taking samples for lab analysis.
 
+<<<<<<< HEAD
 In this study, the relationship between the features measured in the measuring stations and the amount of phosphorous are modeled with Bayesian models. Since distinct measuring stations are used for the same purpose, this study analyzes the differences between a linear pooled model and a linear hierarchical pooled model. This has the added benefit of indicating possible differences between measuring stations and whether they are similar enough to be modeled using a pooled model.
+=======
+In this study, the relationship between the turbidity measured in tha stations and the amount of phosphorous measured in laboratories are modeled with a bayesian model. This study analyzes the differences between a linear pooled model and a linear hierarchical pooled model. This has the added benefit of indicating possible differences between measuring stations and whether they are similar enough to be modeled using a pooled model.
+>>>>>>> b8a8cde6fb3f0972de6e2577860043c10417cd23
 
 # Description of the data and the analysis problem
 
@@ -371,6 +375,7 @@ powerscale_sensitivity(hier_turb_fit)
 ```
 
 ```{r}
+# Model comparison (all stations)
 loo_compare(
   loo(pool_turb_fit),
   loo(hier_turb_fit)
@@ -539,6 +544,13 @@ pp_check(hier_turb_fit_wo, type = "intervals_grouped", x = "turb_sensor", group 
 
 powerscale_plot_dens(hier_turb_fit_wo)
 powerscale_sensitivity(hier_turb_fit_wo)
+```
+```{r}
+# Model comparison (pruned stations)
+loo_compare(
+  loo(pool_turb_fit_wo),
+  loo(hier_turb_fit_wo)
+)
 ```
 
 By removing the incorrect Uskelanjoki data, the model performances improved significantly (approx. elpd -4400 to -2800). Furthermore, by choosing the model family to be Student-t instead of Gaussian, we were able to improve the eldp to approx. -2600.
@@ -728,9 +740,9 @@ Based on the convergence diagnostic values, there is reason to believe that the 
 
 # Posterior predictive checks
 
-As can be seen in the plot for the pooled and hierarchical models for the data set for 6 measuring stations, the posterior predictive checks show a misfit between the observed data and the simulated data sets from the posterior predictive distribution. This is unlikely to be an issue with the posterior sampling but rather a problem related to the models.
+As can be seen in the plot for the pooled and hieararhical models for the data set for 6 measuring stations, the posterior predictive checks show a misfit between the observed data and the simulated data sets. This is unlikely to be an issue with the posterior sampling but rather that something is wrong with the model.
 
-It was noticed that there is a highly reduced correlation between the station measured turbidity and lab measured turbidity in two measuring stations. These two stations were removed from the data set and the models were made again.
+It was noticed that there is a highly reduced correlation between the station measured tubidity and lab measured turbidity in two measuring stations. These two stations were removed from the data set and the models were made again.
 
 The new models (both pooled and hierarchical) show improvements in posterior predictive checks with the posteriors sampling being considerably more close to the observed data. This means that models' posterior predictive distributions can generate data that is similar to the observed data.
 
@@ -740,9 +752,27 @@ Sensitivity analysis was performed on all the models using the priorsense packag
 
 # Model comparison
 
+In the model comparison we use PSIS-LOO (Pareto-smoothed importance sampling) and elpd_loo (expected log predictive density estimated by LOO) to compare models. 
+
+In the models using all measuring stations, it can be seen that the hierarchical model is slightly better than the pooled model, with the the difference in elpd being around 14.5, where the hierarchical model has the higher value.
+
+When the measuring stations containing bad measurements are excluded, the difference between the pooled model and hierarchical model becomes even clearer. The difference in elpd between the pooled and hierarchical models with pruned stations is 49.4, with the hierarchical model having the higher value.
+
+Based on both cases it can be argued that the hierarchical models are a better fit for the observed data.
+
 # Discussion
 
+While the results show that models fit the observed data reasonably well and that hierarchical models generally fit the data better than pooled models, there are some potential improvements that could be made.
+
+Prior predictive checks could be used to check whether the model captures the most important aspects of the data. This would help detect whether the prior used would be too strong or too weak in certain areas.
+
+The results of the study might change given more data or higher quality data. The data only contained measurements from six measuring stations, meaning that there is potential to have data from more measuring stations. 
+
+Some measuring stations also measured more data such as conductivity. However, as these properties were only measured in a part of the stations, this data was excluded from the analysis. Further analysis could be done for conductivity and other attributes, however, it would require more data.
+
 # Conclusion
+
+In this study, the goal was to model the relationship between turbidity measured at water quality measuring stations and phosphorous amounts measured in laboratories. The results of the study indicate a linear relationship between turbidity and phosphorous amounts, with hierarchical models fitting the data better than pooled models. This study could be continued by modeling relationships between other properties of water such as conductivity, however, this would require more data about the measurements done at the stations.
 
 # Self-reflection
 
