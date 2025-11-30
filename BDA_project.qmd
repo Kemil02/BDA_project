@@ -28,15 +28,15 @@ options(repos = c(CRAN = "https://cloud.r-project.org"))  # set CRAN mirror
 
 # Introduction
 
-Around Finland there are water quality measuring stations that measure different aspects of the local water. The measuring stations measure aspects such as conductivity and turbidity. However, the amount of phosphorus is not measured automatically but is rather estimated in a lab.
+Around Finland there are water quality measuring stations that measure different aspects of the local water. The measuring stations measure aspects such as turbidity, conductivity, temperature and runoff. However, the amount of phosphorus is not measured automatically but rather by manually taking samples for lab analysis.
 
-In this study, the relationship between the features measured in the measuring stations and the amount of phosphorous are modeled with a bayesian model. Since distinct measuring stations are used for the same purpose, this study analyzes the differences between a linear pooled model and a linear hierarchical pooled model. This has the added benefit of indicating possible differences between measuring stations and whether they are similar enough to be modeled using a pooled model.
+In this study, the relationship between the features measured in the measuring stations and the amount of phosphorous are modeled with Bayesian models. Since distinct measuring stations are used for the same purpose, this study analyzes the differences between a linear pooled model and a linear hierarchical pooled model. This has the added benefit of indicating possible differences between measuring stations and whether they are similar enough to be modeled using a pooled model.
 
 # Description of the data and the analysis problem
 
-The data used in this study consists of measurements from 6 different water quality measuring stations in southern Finland, which was kindly provided by the Finnish Environment Institute. The measuring stations measure different aspects of the local water, however, the amount of phosphorus in the water is not measured often in the measuring station, but is sampled monthly and analyzed in a lab.
+The data used in this study consists of measurements from 6 different water quality measuring stations in southern Finland, which was kindly provided by the Finnish Environment Institute (SYKE). The measuring stations measure different aspects of the local water, however, the amount of phosphorus in the water is not measured often in the measuring station, but is sampled monthly and analyzed in a lab. The format of the data required some preprocessing and combining of multiple files of data from the different stations to build a comprehensive datasets that could be used for our analysis.
 
-As per our knowledge this specific data set has not been used in any existing case study.
+As per our knowledge this specific data set has not been used in any existing case study, however parts of the data has likely been used in studies by the Environmental institute and other entities.
 
 Key variables used in the modelling:
 
@@ -44,7 +44,7 @@ Key variables used in the modelling:
 -   $turb\_sample$: turbidity measured in the lab at sampling time.
 -   $turb\_sensor$: turbidity measured continuously by the sensor at the station.
 -   $cond\_sample$, $cond\_sensor$: laboratory and sensor conductivity.
--   $runoff\_sensor$: sensor-based estimate of runoff.
+-   $runoff\_sensor$: sensor measure of runoff.
 -   $id$: station identifier (6 stations initially, later 4 after filtering).
 
 The aim is to build a predictive model $$
@@ -59,12 +59,14 @@ In this study, the two models selected for comparison are the pooled linear mode
 
 # Informative or weakly informative priors
 
-The prior used in this study is a weakly informative prior. Weakly informative priors are used because of the lack of domain knowledge and since there is data to compensate for the less informative prior.
+The priors used in this study are weakly informative priors. Our domain knowledge comes mainly from visual inspection of the data and some information provided by the environmental institute. The parameters for the weakly informative priors are chosen based on inspection of the data. The prior sensitivity of the model is evaluated for each model to gain insight in our choice of prior.
 
 # Code
 
 ```{r library_install, include=FALSE}
   install.packages("dplyr")
+  install.packages("priorsense")
+  library(priorsense)
   library(dplyr)
   if (!require(tidybayes)) {
       install.packages("tidybayes")
@@ -101,13 +103,13 @@ The prior used in this study is a weakly informative prior. Weakly informative p
 
 ### **Correlation between turbidity and phosphorus**
 
-These plots informally inspect the linear association
+These plots informally inspect the linear correlation
 
 $tp_i\approx\alpha + \beta(turb_i) +\varepsilon_i$
 
 where $turb_i$ is either $turb_{sample}$ or $turb_{sensor}$, and $\varepsilon_i$ is a residual.
 
-The scatterplots are studied if a linear model is appropriate
+The scatterplots are studied to gain insight in if a linear model is appropriate
 
 ```{r correlation_plots_turbidity_phosphorus}
 data = read.csv("./Data/BDA_Project_cleaned_sensor.csv", sep = ";")
@@ -277,6 +279,8 @@ pool_turb_fit <- add_criterion(
 loo(pool_turb_fit)
 
 pp_check(pool_turb_fit)
+powerscale_plot_dens(pool_turb_fit)
+powerscale_sensitivity(pool_turb_fit)
 ```
 
 ```{r hierarchical_model}
@@ -361,6 +365,9 @@ loo(hier_turb_fit)
 
 pp_check(hier_turb_fit, type = "dens_overlay")
 pp_check(hier_turb_fit, type = "intervals_grouped", x = "turb_sensor", group = "id")
+
+powerscale_plot_dens(hier_turb_fit)
+powerscale_sensitivity(hier_turb_fit)
 ```
 
 ```{r}
@@ -437,7 +444,12 @@ loo(pool_turb_fit_wo)
 
 pp_check(pool_turb_fit_wo, type = "dens_overlay") +
   coord_cartesian(xlim = c(-100, 800))
+
+powerscale_plot_dens(pool_turb_fit_wo)
+powerscale_sensitivity(pool_turb_fit_wo)
 ```
+
+Hierarchical model without the Uskelanjoki data
 
 ```{r}
 filtered_data_wo_uske$id <- factor(filtered_data_wo_uske$id)
@@ -524,6 +536,9 @@ loo(hier_turb_fit_wo)
 pp_check(hier_turb_fit_wo, type = "dens_overlay") +
   coord_cartesian(xlim = c(-100, 800))
 pp_check(hier_turb_fit_wo, type = "intervals_grouped", x = "turb_sensor", group = "id")
+
+powerscale_plot_dens(hier_turb_fit_wo)
+powerscale_sensitivity(hier_turb_fit_wo)
 ```
 
 By removing the incorrect Uskelanjoki data, the model performances improved significantly (approx. elpd -4400 to -2800). Furthermore, by choosing the model family to be Student-t instead of Gaussian, we were able to improve the eldp to approx. -2600.
@@ -582,7 +597,12 @@ pool_turb_runoff_fit_wo <- add_criterion(
 loo(pool_turb_runoff_fit_wo)
 
 pp_check(pool_turb_runoff_fit_wo)
+
+powerscale_plot_dens(pool_turb_runoff_fit_wo)
+powerscale_sensitivity(pool_turb_runoff_fit_wo)
 ```
+
+Hierarchical two parameter model without the Uskelanjoki data.
 
 ```{r}
 filtered_data_wo_uske$id <- factor(filtered_data_wo_uske$id)
@@ -670,6 +690,9 @@ loo(hier_turb_runoff_fit_wo)
 pp_check(hier_turb_runoff_fit_wo, type = "dens_overlay") +
   coord_cartesian(xlim = c(-100, 800))
 pp_check(hier_turb_runoff_fit_wo, type = "intervals_grouped", x = "turb_sensor", group = "id")
+
+powerscale_plot_dens(pool_turb_runoff_fit_wo)
+powerscale_sensitivity(pool_turb_runoff_fit_wo)
 ```
 
 # How the MCMC inference was run
@@ -712,6 +735,8 @@ It was noticed that there is a highly reduced correlation between the station me
 The new models (both pooled and hierarchical) show improvements in posterior predictive checks with the posteriors sampling being considerably more close to the observed data. This means that models' posterior predictive distributions can generate data that is similar to the observed data.
 
 # Sensitivity analysis with respect to prior choices
+
+Sensitivity analysis was performed on all the models using the priorsense package. We can conclude that the priors does not affect the posterior significantly and no problems are reported. As we chose the priors to be weakly informative, we hoped that the data would dominate the posterior. This was also the result.
 
 # Model comparison
 
