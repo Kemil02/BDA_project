@@ -28,6 +28,10 @@ options(repos = c(CRAN = "https://cloud.r-project.org"))  # set CRAN mirror
 
 # Introduction
 
+Around Finland there are water quality measuring stations that measure different aspects of the local water. The measuring stations measure aspects such as conductivity and turbidity. However, the amount of phosphorus is not measured automatically but is rather estimated in a lab.
+
+In this study, the relationship between the features measured in the measuring stations and the amount of phosphorous are modeled with a bayesian model. Since distinct measuring stations are used for the same purpose, this study analyzes the differences between a linear pooled model and a linear hierarchical pooled model. This has the added benefit of indicating possible differences between measuring stations and whether they are similar enough to be modeled using a pooled model.
+
 # Description of the data and the analysis problem
 
 The data used in this study consists of measurements from 6 different water quality measuring stations in southern Finland, which was kindly provided by the Finnish Environment Institute. The measuring stations measure different aspects of the local water, however, the amount of phosphorus in the water is not measured often in the measuring station, but is sampled monthly and analyzed in a lab.
@@ -77,6 +81,10 @@ The prior used in this study is a weakly informative prior. Weakly informative p
   if (!require(metadat)) {
     install.packages("metadat")
     library(metadat)
+  }
+  if(!require(posterior)){
+    install.packages("posterior")
+    library(posterior)
   }
   if(!require(cmdstanr)){
       install.packages("cmdstanr", repos = c("https://mc-stan.org/r-packages/", getOption("repos")))
@@ -255,6 +263,12 @@ plot(ce, points = TRUE)
 ```
 
 ```{r}
+# Convergence diagnosis
+draws_df <- as_draws_array(pool_turb_fit) 
+
+summarise_draws(draws_df, Rhat=rhat_basic, ESS= ess_mean)
+
+# Posterior predictive checks
 pool_turb_fit <- add_criterion(
   pool_turb_fit,
   criterion = "loo"
@@ -332,6 +346,12 @@ plot(me, ncol = 3, points = TRUE)
 ```
 
 ```{r}
+# Convergence diagnosis
+draws_df <- as_draws_array(hier_turb_fit) 
+
+summarise_draws(draws_df, Rhat=rhat_basic, ESS= ess_mean)
+
+# Posterior predictive checks
 hier_turb_fit <- add_criterion(
   hier_turb_fit,
   criterion = "loo"
@@ -402,6 +422,12 @@ plot(ce, points = TRUE)
 ```
 
 ```{r}
+# Convergence diagnosis
+draws_df <- as_draws_array(pool_turb_fit_wo) 
+
+summarise_draws(draws_df, Rhat=rhat_basic, ESS= ess_mean)
+
+# Posterior predictive checks
 pool_turb_fit_wo <- add_criterion(
   pool_turb_fit_wo,
   criterion = "loo"
@@ -409,7 +435,8 @@ pool_turb_fit_wo <- add_criterion(
 
 loo(pool_turb_fit_wo)
 
-pp_check(pool_turb_fit_wo)
+pp_check(pool_turb_fit_wo, type = "dens_overlay") +
+  coord_cartesian(xlim = c(-100, 800))
 ```
 
 ```{r}
@@ -459,7 +486,10 @@ hier_turb_formula_wo <- bf(
 hier_turb_fit_wo <- brm(
   formula = hier_turb_formula_wo,
   prior = hier_turb_priors_wo,
-  data = filtered_data_wo_uske
+  data = filtered_data_wo_uske,
+  chains=4,
+  iter = 5000, 
+  warmup = 2000,
 )
 
 summary(hier_turb_fit_wo)
@@ -478,6 +508,12 @@ plot(me, ncol = 2, points=TRUE)
 ```
 
 ```{r}
+# Convergence diagnosis
+draws_df <- as_draws_array(hier_turb_fit_wo) 
+
+summarise_draws(draws_df, Rhat=rhat_basic, ESS= ess_mean)
+
+# Posterior predictive checks
 hier_turb_fit_wo <- add_criterion(
   hier_turb_fit_wo,
   criterion = "loo"
@@ -638,9 +674,42 @@ pp_check(hier_turb_runoff_fit_wo, type = "intervals_grouped", x = "turb_sensor",
 
 # How the MCMC inference was run
 
+In total there are 4 distinct models computed in this study:
+
+1.  Pooled model for data set of 6 measuring stations
+2.  Hierarchical model for data set of 6 measuring stations
+3.  Pooled model for data set of 4 measuring stations
+4.  Hierarchical model for data set of 4 measuring stations
+
+In all models brms was used for MCMC inference.
+
+For the first two models, the gaussian family is used, while for the latter two, the Student-t distribution is the used model family.
+
+In all models centering for the population-level design matrix is disabled.
+
+For the first three models, the default amount of chains, iterations and warmup iterations are used. meaning that there are 4 chains, 2000 iterations in total, out of which 1000 are warmup iterations.
+
+For the 4th model (Hierarchical model for data set of 4 measuring stations), 4 chains are used, with 5000 iterations in total with 2000 warmup iterations. This was done to improve the potential scale reduction factors of the model.
+
 # Convergence diagnosis
 
+For convergence diagnosis potential scale reduction factors, ESS mean, divergences and max treedepth reaches are used.
+
+There are no divergences or max treedepth reaches when running MCM inference in all models.
+
+All pareto-k values for each model are below 1.01.
+
+The ESS mean is relatively stable between parameters in the pooled models. The ESS mean values for the parameters in the hierarchical models are typically lower than those in the pooled models, however, these also contains outliers with ESS mean values exceeding those in the pooled models, such as parameter nu in the hierarchical model with the data set for 4 measuring stations. The generally smaller ESS value in the hierarchical models can be explained by the higher autocorrelation from the features.
+
+Based on the convergence diagnostic values, there is reason to believe that the MCMC sampler has explored the posterior in a sufficient manner. This means that the posterior summaries likely closely reflect the true posterior.
+
 # Posterior predictive checks
+
+As can be seen in the plot for the pooled and hierarchical models for the data set for 6 measuring stations, the posterior predictive checks show a misfit between the observed data and the simulated data sets from the posterior predictive distribution. This is unlikely to be an issue with the posterior sampling but rather a problem related to the models.
+
+It was noticed that there is a highly reduced correlation between the station measured turbidity and lab measured turbidity in two measuring stations. These two stations were removed from the data set and the models were made again.
+
+The new models (both pooled and hierarchical) show improvements in posterior predictive checks with the posteriors sampling being considerably more close to the observed data. This means that models' posterior predictive distributions can generate data that is similar to the observed data.
 
 # Sensitivity analysis with respect to prior choices
 
@@ -652,6 +721,4 @@ pp_check(hier_turb_runoff_fit_wo, type = "intervals_grouped", x = "turb_sensor",
 
 # Self-reflection
 
-## Quarto
-
-Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
+The main learning point from this project was the importance of pruning and transforming data for the bayesian model. In this project a lot of the features needed to be pruned out and left out of the bayesian model, simply because they didn't add any value to the models. We also removed data from two measuring stations, since there was highly reduced correlation between the measurements at the measuring stations and the same measurements done in the lab.
